@@ -2570,7 +2570,7 @@ function modal(html,close=true){box.innerHTML=html+(close?'<p></p>'+btn('關閉'
 box.oncancel=e=>{if(busy)e.preventDefault()}
 function page(s){clean3?.();clean3=render3=null;app.innerHTML='<div class="wrap">'+s+'</div>';scrollTo(0,0)}
 function sound(f=600,t=.12){try{if(muted)return;audio??=new(window.AudioContext||window.webkitAudioContext)();audio.resume();let o=audio.createOscillator(),g=audio.createGain();o.type=f<300?'sawtooth':'sine';o.frequency.value=f;o.connect(g);g.connect(audio.destination);g.gain.setValueAtTime(.08,audio.currentTime);g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+t);o.start();o.stop(audio.currentTime+t)}catch{}}
-async function api(){throw Error('課堂連線尚未開放')}
+async function api(cmd,extra={}){let x=await fetch('https://kngqiqspivznxpmfpmur.supabase.co/rest/v1/rpc/classroom',{method:'POST',headers:{apikey:'sb_publishable_Lb1GkWotIF9Zntd6-zthiQ_cYBHYJFJ','Content-Type':'application/json'},body:JSON.stringify({b:['join','save','sync'].includes(cmd)?{cmd,room,num,token,...extra}:{cmd,room,pass,...extra}}),signal:AbortSignal.timeout(9000)});let y=await x.json();if(!x.ok)throw Error("暫時未能連接課堂，請稍後再試");if(y.error)throw Error(y.error);if(y.r)y.r.syncAt=Date.now();if(y.room)y.syncAt=Date.now();return y}
 function home(){trainHome()}
 function help(){modal('<h2>任務簡報</h2><p>① 六個燃料匣分別代表資產、負債、資本、收益、費用及提用。按電子屏幕的題目選一條引線，或按「不入帳」。直接按住引線一秒剪斷。放手取消。按下綠色「不入帳」按鈕即可提交，移出按鈕放手可取消。\n② 先輕點其他引線，長按最後一條提交。可同時選資產↑和資產↓。按基本等式作答。假設銀行存款足夠，東主代付視作出資。\n③ 用鍵盤輸入整數金額。未提及的注資、提用及其他變動均為零。</p><p>首次答對得 100 分，重試答對得 50 分。連對 5 題加 10 秒。答錯依關卡扣 5、10、15 秒。每題有一次修正機會。逾時可繼續練習。離堂小測只記第一次答案。</p><small>請橫放 iPad。電腦可按數字、退格及長按 Enter。課堂模式請保留本頁直至顯示已同步。</small>')}
 function make(){
@@ -2579,7 +2579,7 @@ let seq=[1,2,3].map((l,i)=>{let pool=bank.filter(q=>q.l===l).map(q=>q.id),core=i
 return {sets:seq,l:0,i:0,logs:[],state:'等候',left:240,extra:0,rev:1,combo:0,points:0,ref:['','',''],hint:false,elapsed:0}}
 function practice(){mode='solo';num=1;r={phase:'開始',extra:0,wall:[]};d=make();d.state='進行中';sound();let go=()=>{soloStart=Date.now();play()};if(reduced.matches)go();else film(0,go)}
 function needServer(){if(location.protocol==='file:'){modal('這是單機檔。課堂連線請使用老師開啟的網頁網址。');return true}}
-const keyName=()=> 'balance-'+room+'-'+num
+const keyName=()=> 'bafs-ch2-'+room+'-'+num
 async function join(){if(needServer())return;room=$('code').value;num=+$('no').value;pass='';token=localStorage.getItem(keyName())||'';try{let y=await api('join');token=y.s.token;localStorage.setItem(keyName(),token);r=y.r;d=y.s.data||make();acked=y.s.data?.rev||0;let cache=JSON.parse(localStorage.getItem(token)||'null');if(cache?.rev>d.rev)d=cache;mode='student';sound();phase();save()}catch(e){if(box.open){let err=$('err')||document.createElement('p');err.id='err';err.textContent=e.message;box.append(err)}else warn(e.message)}}
 function save(){d.rev++;if(mode==='student'){try{localStorage.setItem(token,JSON.stringify(d))}catch{}sync()}}
 async function sync(){if(syncing||mode!=='student')return;syncing=true;try{let y=await api(acked<d.rev?'save':'sync',acked<d.rev?{data:d}:{});let changed=r.phase!==y.r.phase||d.state==='完成'&&JSON.stringify(r.wall)!==JSON.stringify(y.r.wall);r=y.r;online=true;acked=y.rev;if(r.extra>d.extra){d.left+=r.extra-d.extra;d.extra=r.extra;d.rev++}if(changed&&!busy)phase()}catch{online=false}finally{syncing=false;statusLine()}}
@@ -2742,14 +2742,14 @@ for(let i=0;i<3;i++){let m=missed[i%missed.length],q=pool.find(q=>q.t===bank[m?.
 d.sets[3]=ids;d.l=3;d.i=0;d.state='小測';d.hint=false;d.elapsed=0;save();play()}
 function finish(){page('<div class="panel"><div class="kicker">MISSION COMPLETE　 /　 <span id="net"></span></div><h1>任務完成</h1>'+report(d)+'<h2>我的反思</h2>'+d.ref.map((x,i)=>'<p>'+prompts[i]+esc(x)+'</p>').join('')+wall()+'<p></p>'+btn('返回首頁','leave()')+'</div>');statusLine()}
 function leave(){if(mode==='student'&&acked<d.rev)return warn('等待同步，請保持連線');location.reload()}
-function login(){if(needServer())return;modal('<h2>教師登入</h2><label>教師密碼<input type="password" id="pw"></label>'+btn('登入','pass=$(\'pw\').value;classes()','gold'))}
-async function classes(){try{let x=await api('list');mode='list';box.close();project=false;hostUrl=x.addresses[0]||location.origin
-page('<div class="panel"><div class="row between"><h2>課堂檔案</h2>'+btn('登出','location.reload()')+'</div><label>班別及課堂名稱<input id="name" maxlength="25" placeholder="4A · 課後鞏固"></label><label>學生連線網址<select id="addr">'+[...new Set([...x.addresses,location.origin])].map(a=>'<option>'+esc(a)+'</option>').join('')+'</select></label>'+btn('建立房間','createRoom()','gold')+' '+btn('檢視題庫','library()')+'</div>'+x.list.map(v=>'<div class="panel row between"><span>'+esc(v.title)+'　'+new Date(v.date).toLocaleString('zh-HK')+'　'+v.room+' · '+v.phase+'</span>'+btn('查看課堂','openRoom(\''+v.room+'\')')+'</div>').join(''))}catch(e){box.close();warn(e.message)}}
+function login(){if(needServer())return;modal('<h2>教師登入</h2><label>課堂專用密碼（請勿使用 GitHub 或 Supabase 密碼）<input type="password" id="pw"></label>'+btn('登入','pass=$(\'pw\').value;classes()','gold'))}
+async function classes(){try{let x=await api('list');mode='list';box.close();project=false;hostUrl=new URL('./',location.href).href
+page('<div class="panel"><div class="row between"><h2>課堂檔案</h2>'+btn('登出','location.reload()')+'</div><label>班別及課堂名稱<input id="name" maxlength="25" placeholder="4A · 課後鞏固"></label><label>學生連線網址<select id="addr">'+[hostUrl].map(a=>'<option>'+esc(a)+'</option>').join('')+'</select></label>'+btn('建立房間','createRoom()','gold')+' '+btn('檢視題庫','library()')+'</div>'+x.list.map(v=>'<div class="panel row between"><span>'+esc(v.title)+'　'+new Date(v.date).toLocaleString('zh-HK')+'　'+v.room+' · '+v.phase+'</span>'+btn('查看課堂','openRoom(\''+v.room+'\')')+'</div>').join(''))}catch(e){box.close();warn(e.message)}}
 async function createRoom(){try{let x=await api('create',{title:$('name').value});openRoom(x.room)}catch(e){warn(e.message)}}
 function openRoom(x){hostUrl=$('addr').value;room=x;mode='teacher';ss=[];page('<div id="bar" class="panel"></div><div id="dash"></div>');refresh()}
 async function refresh(){if(syncing||mode!=='teacher')return;syncing=true;try{let y=await api('host');if(mode!=='teacher')return;r=y.r;ss=y.ss.sort((a,b)=>a.num-b.num);dashboard()}catch(e){warn('教師端未同步，正在重試')}finally{syncing=false}}
 async function control(phase,extra={}){if(phase==='結束'&&!confirm('結束後不再接收新答案，確定已收齊？'))return;try{r=await api('control',{phase,...extra});dashboard()}catch(e){warn(e.message)}}
-function qr(){let url=hostUrl+'/?room='+room,q=qrcode(0,'M');q.addData(url);q.make();modal('<center><h1>'+room+'</h1>'+q.createImgTag(7,24)+'<p>'+esc(url)+'</p><p>掃碼後輸入學號</p></center>')}
+function qr(){let url=hostUrl+'?room='+room,q=qrcode(0,'M');q.addData(url);q.make();modal('<center><h1>'+room+'</h1>'+q.createImgTag(7,24)+'<p>'+esc(url)+'</p><p>掃碼後輸入學號</p></center>')}
 function allFirst(){return ss.flatMap(s=>s.data?first(s.data):[])}
 function dashboard(){setTimeout(route,0);
 let a=allFirst(),ok=correct(a),teams=Array.from({length:8},(_,i)=>ss.filter(s=>s.group===i+1)),done=ss.filter(s=>s.data?.state==='完成').length
@@ -3027,8 +3027,8 @@ function clearFilm(){clearTimeout(filmTimer);clearInterval(shotTimer);$('film')?
 function rain(){return '<div class="rain">'+Array.from({length:94},()=>'<i style="left:'+Math.random()*110+'%;animation-delay:-'+Math.random()+'s;animation-duration:'+(Math.random()*.55+.6)+'s"></i>').join('')+'</div>'}
 function trainHome(){
  let code=new URLSearchParams(location.search).get('room')
- app.innerHTML='<div class="cover"><div class="poster"></div>'+rain()+'<div class="mast"><div class="kicker">OPERATION LAST STOP</div><h1>終點站行動</h1><h2>會計等式大作戰</h2><div class="launch">'+btn('開始單機練習','practice()','gold')+'</div><div class="links">'+btn('操作指南','help()')+'</div></div>'+btn('播放序幕　▷','film(0,trainHome)','preview')+'</div>'
- 
+ app.innerHTML='<div class="cover"><div class="poster"></div>'+rain()+'<div class="mast"><div class="kicker">OPERATION LAST STOP</div><h1>終點站行動</h1><h2>會計等式大作戰</h2><div class="launch">'+btn('開始任務','brief()','gold')+btn('單機練習','practice()')+'</div><div class="links">'+btn('教師控制台','login()')+btn('操作指南','help()')+'</div></div>'+btn('播放序幕　▷','film(0,trainHome)','preview')+'</div>'
+ if(code&&location.protocol!=='file:')lobby()
 }
 function brief(){if(location.protocol==='file:')practice();else lobby()}
 function lobby(){modal('<h2>加入救援小隊</h2><label>四位房號<input id="code" maxlength="4" inputmode="numeric"></label><label>學號<input id="no" type="number" min="1" max="99"></label>'+btn('進入任務 →','join()','gold'));$('code').value=new URLSearchParams(location.search).get('room')||''}
